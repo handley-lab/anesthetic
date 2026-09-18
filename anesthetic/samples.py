@@ -13,7 +13,7 @@ import inspect
 from pandas import MultiIndex, Series
 from collections.abc import Sequence
 from anesthetic.utils import (compute_nlive, compute_insertion_indexes,
-                              is_int, logsumexp)
+                              is_int, logsumexp, as_generator)
 from anesthetic.gui.plot import RunPlotter
 from anesthetic.weighted_labelled_pandas import WeightedLabelledDataFrame
 from anesthetic.plot import (make_1d_axes, make_2d_axes,
@@ -1062,7 +1062,7 @@ class NestedSamples(Samples):
             " as well as average loglikelihoods: help(samples.logL_P)"
             )
 
-    def stats(self, nsamples=None, beta=None, norm=None):
+    def stats(self, nsamples=None, beta=None, norm=None, rng=None):
         r"""Compute Nested Sampling statistics.
 
         Using nested sampling we can compute:
@@ -1145,7 +1145,7 @@ class NestedSamples(Samples):
             beta and range(nsamples)
             columns ['logZ', 'd_G', 'D_KL', 'logL_P']
         """
-        logw = self.logw(nsamples, beta)
+        logw = self.logw(nsamples, beta, rng=rng)
         if nsamples is None and beta is None:
             samples = self._constructor_sliced(index=self.columns[:0],
                                                dtype=float)
@@ -1191,7 +1191,7 @@ class NestedSamples(Samples):
 
         return samples
 
-    def logX(self, nsamples=None):
+    def logX(self, nsamples=None, rng=None):
         """Log-Volume.
 
         The log of the prior volume contained within each iso-likelihood
@@ -1217,7 +1217,11 @@ class NestedSamples(Samples):
         else:
             # Reuse only one single (npoints, nsamples) matrix throughout: r.
             # pandas division and cumsum would keep 3 matrices simultaneously.
-            r = np.random.rand(len(self), nsamples)
+            gen = as_generator(rng)
+            if gen is None:
+                r = np.random.rand(len(self), nsamples)
+            else:
+                r = gen.random((len(self), nsamples))
             np.log(r, out=r)
             r /= self.nlive.to_numpy()[:, None]
             np.cumsum(r, axis=0, out=r)
@@ -1236,7 +1240,7 @@ class NestedSamples(Samples):
             "This is anesthetic 1.0 syntax. You should instead use logdX."
             )
 
-    def logdX(self, nsamples=None):
+    def logdX(self, nsamples=None, rng=None):
         """Compute volume of shell of loglikelihood.
 
         Parameters
@@ -1253,7 +1257,7 @@ class NestedSamples(Samples):
         elif nsamples is int:
             WeightedDataFrame like self, columns range(nsamples)
         """
-        logX = self.logX(nsamples)
+        logX = self.logX(nsamples, rng=rng)
         # One (len(self), nsamples) matrix is M=16GB at 200'000 x 10'000.
         if nsamples is None:
             # This block would work for any `nsamples` but would result in at
@@ -1331,7 +1335,7 @@ class NestedSamples(Samples):
             betalogL.columns.name = 'beta'
         return betalogL
 
-    def logw(self, nsamples=None, beta=None):
+    def logw(self, nsamples=None, beta=None, rng=None):
         """Log-nested sampling weight.
 
         The logarithm of the (unnormalised) sampling weight log(L**beta*dX).
@@ -1365,7 +1369,7 @@ class NestedSamples(Samples):
         if np.ndim(nsamples) > 0:
             return nsamples
 
-        logdX = self.logdX(nsamples)     # (npoints,) or (npoints, nsamples)
+        logdX = self.logdX(nsamples, rng=rng)     # (npoints,) or (npoints, nsamples)
         betalogL = self._betalogL(beta)  # (npoints,) or (npoints, nbeta)
 
         if logdX.ndim == 1 and betalogL.ndim == 1:
@@ -1402,7 +1406,7 @@ class NestedSamples(Samples):
             copy=False,  # don't copy, use existing logw buffer passed as data
         )
 
-    def logZ(self, nsamples=None, beta=None):
+    def logZ(self, nsamples=None, beta=None, rng=None):
         """Log-Evidence.
 
         Parameters
@@ -1430,7 +1434,7 @@ class NestedSamples(Samples):
             :class:`pandas.Series`, :class:`pandas.MultiIndex` columns the
             product of beta and range(nsamples)
         """
-        logw = self.logw(nsamples, beta)
+        logw = self.logw(nsamples, beta, rng=rng)
         logZ, _ = self._compute_logZ_and_weights(logw)
         if np.isscalar(logZ):
             return logZ
@@ -1451,9 +1455,9 @@ class NestedSamples(Samples):
             "as well as average loglikelihoods: help(samples.logL_P)"
             )
 
-    def D_KL(self, nsamples=None, beta=None):
+    def D_KL(self, nsamples=None, beta=None, rng=None):
         """Kullback--Leibler divergence."""
-        logw = self.logw(nsamples, beta)
+        logw = self.logw(nsamples, beta, rng=rng)
         logZ, w = self._compute_logZ_and_weights(logw)
         columns = logw.columns if logw.ndim > 1 else None
         del logw  # free it before the next full-size matrix is allocated
@@ -1477,9 +1481,9 @@ class NestedSamples(Samples):
             "as well as average loglikelihoods: help(samples.logL_P)"
             )
 
-    def d_G(self, nsamples=None, beta=None):
+    def d_G(self, nsamples=None, beta=None, rng=None):
         """Bayesian model dimensionality."""
-        logw = self.logw(nsamples, beta)
+        logw = self.logw(nsamples, beta, rng=rng)
         logZ, w = self._compute_logZ_and_weights(logw)
         columns = logw.columns if logw.ndim > 1 else None
         del logw  # free it before the next full-size matrix is allocated
@@ -1492,9 +1496,9 @@ class NestedSamples(Samples):
 
     d_G.__doc__ += _logZ_function_shape
 
-    def logL_P(self, nsamples=None, beta=None):
+    def logL_P(self, nsamples=None, beta=None, rng=None):
         """Posterior averaged loglikelihood."""
-        logw = self.logw(nsamples, beta)
+        logw = self.logw(nsamples, beta, rng=rng)
         logZ, w = self._compute_logZ_and_weights(logw)
         columns = logw.columns if logw.ndim > 1 else None
         del logw  # free it before the next full-size matrix is allocated

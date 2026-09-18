@@ -63,6 +63,7 @@ class _WeightedMPLPlot(MPLPlot):
 def _compress_weights(kwargs, data, ncompress_max=1000):
     if not isinstance(data, _WeightedObject):
         return data
+    rng = kwargs.pop('rng', None)
     ncompress = kwargs.pop('ncompress', None)
     if ncompress is None:
         if data.isweighted():
@@ -70,7 +71,7 @@ def _compress_weights(kwargs, data, ncompress_max=1000):
         else:
             ncompress = len(data)
         ncompress = min(ncompress_max, ncompress)
-    return data.compress(ncompress, weighted=False)
+    return data.compress(ncompress, weighted=False, rng=rng)
 
 
 class _CompressedMPLPlot(MPLPlot):

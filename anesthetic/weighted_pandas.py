@@ -230,8 +230,12 @@ class _WeightedObject(object):
         else:
             return result.__finalize__(self, "set_weights")
 
-    def _rand(self, axis=0):
+    def _rand(self, axis=0, rng=None):
         """Random number for consistent compression."""
+        from anesthetic.utils import as_generator
+        gen = as_generator(rng)
+        if gen is not None:
+            return gen.random(self.shape[axis])
         seed = hash_pandas_object(self._get_axis(axis)).sum() % 2**32
         with temporary_seed(int(seed)):
             return np.random.rand(self.shape[axis])
@@ -372,7 +376,7 @@ class WeightedSeries(_WeightedObject, Series):
             return np.nan
         return quantile(self.to_numpy(), q, self.get_weights(), interpolation)
 
-    def compress(self, ncompress=True, weighted=None):
+    def compress(self, ncompress=True, weighted=None, rng=None):
         """Reduce the number of samples by discarding low-weights.
 
         Parameters
@@ -417,7 +421,7 @@ class WeightedSeries(_WeightedObject, Series):
         elif (isinstance(ncompress, (bool, str)) and not self.isweighted()
               and not weighted):
             return self
-        w = compress_weights(w, self._rand(), ncompress)
+        w = compress_weights(w, self._rand(rng=rng), ncompress, rng=rng)
         if weighted:
             mask = w > 0
             return self.drop_weights()[mask].set_weights(w[mask])
@@ -656,7 +660,7 @@ class WeightedDataFrame(_WeightedObject, DataFrame):
             return super().quantile(q=q, axis=axis, numeric_only=numeric_only,
                                     interpolation=interpolation, method=method)
 
-    def compress(self, ncompress=True, axis=0, weighted=None):
+    def compress(self, ncompress=True, axis=0, weighted=None, rng=None):
         """Reduce the number of samples by discarding low-weights.
 
         Parameters
@@ -701,7 +705,7 @@ class WeightedDataFrame(_WeightedObject, DataFrame):
         elif (isinstance(ncompress, (bool, str)) and not self.isweighted(axis)
               and not weighted):
             return self
-        w = compress_weights(w, self._rand(axis), ncompress)
+        w = compress_weights(w, self._rand(axis, rng=rng), ncompress, rng=rng)
         df = self.drop_weights(axis)
         if weighted:
             indices = np.flatnonzero(w > 0)
