@@ -107,10 +107,23 @@ def neff(w, beta=1):
         return np.sum(w**beta)**(1/(1-beta))
 
 
-def compress_weights(w, u=None, ncompress=True):
+def as_generator(rng=None):
+    """Return a NumPy Generator, or None to keep the leftover global RNG."""
+    if rng is None:
+        return None
+    if isinstance(rng, np.random.Generator):
+        return rng
+    return np.random.default_rng(rng)
+
+
+def compress_weights(w, u=None, ncompress=True, rng=None):
     """Compresses weights to their approximate channel capacity."""
     if u is None:
-        u = np.random.rand(len(w))
+        gen = as_generator(rng)
+        if gen is None:
+            u = np.random.rand(len(w))
+        else:
+            u = gen.random(len(w))
 
     if w is None:
         w = np.ones_like(u)
@@ -771,7 +784,7 @@ def iso_probability_contours_from_samples(pdf, contours=[0.95, 0.68],
     return c
 
 
-def triangular_sample_compression_2d(x, y, cov, w=None, n=1000):
+def triangular_sample_compression_2d(x, y, cov, w=None, n=1000, rng=None):
     """Histogram a 2D set of weighted samples via triangulation.
 
     This defines bins via a triangulation of the subsamples and sums weights
@@ -832,7 +845,11 @@ def triangular_sample_compression_2d(x, y, cov, w=None, n=1000):
     n_inner = max(n - len(i_hull), 0)
     i_inner = np.setdiff1d(np.arange(w.size), i_hull, assume_unique=True)
     p = w[i_inner] / w[i_inner].sum()
-    i_inner = np.random.choice(i_inner, size=n_inner, replace=False, p=p)
+    gen = as_generator(rng)
+    if gen is None:
+        i_inner = np.random.choice(i_inner, size=n_inner, replace=False, p=p)
+    else:
+        i_inner = gen.choice(i_inner, size=n_inner, replace=False, p=p)
     i = np.concatenate([i_hull, i_inner])
     tri = Triangulation(x_[i], y_[i])
 
@@ -867,7 +884,7 @@ def triangular_sample_compression_2d(x, y, cov, w=None, n=1000):
     return tri, w_
 
 
-def sample_compression_1d(x, w=None, ncompress=True):
+def sample_compression_1d(x, w=None, ncompress=True, rng=None):
     """Histogram a 1D set of weighted samples via subsampling.
 
     This compresses the number of samples, combining weights.
@@ -908,7 +925,11 @@ def sample_compression_1d(x, w=None, ncompress=True):
 
     # Select inner samples for triangulation
     if len(x) > ncompress:
-        x_ = np.random.choice(x, size=int(ncompress), replace=False)
+        gen = as_generator(rng)
+        if gen is None:
+            x_ = np.random.choice(x, size=int(ncompress), replace=False)
+        else:
+            x_ = gen.choice(x, size=int(ncompress), replace=False)
     else:
         x_ = x.copy()
     x_.sort()
