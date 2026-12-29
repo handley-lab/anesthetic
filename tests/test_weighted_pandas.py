@@ -643,6 +643,24 @@ def test_WeightedSeries_corr(frame):
             unweighted.A.corr(frame.B)
 
 
+def test_WeightedSeries_corr_missing_values(frame):
+    weights = [1., 2., 1., 1.]
+    x = WeightedSeries([1., 2., 3., 100.], weights=weights)
+    y = WeightedSeries([1., 2., 3., np.nan], weights=weights)
+    assert_allclose(x.corr(y), 1)
+    assert_allclose(y.corr(x), 1)
+
+    frame['D'] = frame.A + frame.B
+    frame.loc[frame.A > 0.5, 'D'] = np.nan
+    complete = frame.dropna()
+    assert_allclose(frame.A.corr(frame.D), complete.A.corr(complete.D))
+    assert_allclose(frame.D.corr(frame.A), complete.D.corr(complete.A))
+    assert_allclose(frame.corr().loc['A', 'D'], complete.A.corr(complete.D))
+
+    y[:] = np.nan
+    assert np.isnan(x.corr(y))
+
+
 def test_WeightedSeries_median(series):
     median = series.median()
     assert isinstance(median, float)
