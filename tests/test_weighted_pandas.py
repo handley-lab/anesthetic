@@ -1,6 +1,6 @@
 from anesthetic.weighted_pandas import (WeightedDataFrame, WeightedSeries,
                                         read_csv)
-from pandas import DataFrame, MultiIndex
+from pandas import Series, DataFrame, MultiIndex
 import pandas.testing
 from anesthetic.utils import neff
 import pytest
@@ -643,22 +643,31 @@ def test_WeightedSeries_corr(frame):
             unweighted.A.corr(frame.B)
 
 
-def test_WeightedSeries_corr_missing_values(frame):
-    weights = [1., 2., 1., 1.]
-    x = WeightedSeries([1., 2., 3., 100.], weights=weights)
-    y = WeightedSeries([1., 2., 3., np.nan], weights=weights)
-    assert_allclose(x.corr(y), 1)
-    assert_allclose(y.corr(x), 1)
+def test_WeightedSeries_corr_nan(frame):
+    x = Series([1, 2, 3, 100])
+    y = Series([1, 2, 3, np.nan])
+    weights = np.ones(4)
+    wx = WeightedSeries(x, weights=weights)
+    wy = WeightedSeries(y, weights=weights)
 
-    frame['D'] = frame.A + frame.B
-    frame.loc[frame.A > 0.5, 'D'] = np.nan
+    # anesthetic behaviour matches pandas behaviour
+    assert_allclose(wx.corr(wy), x.corr(y))
+    assert_allclose(wy.corr(wx), y.corr(x))
+
+    # ignored nan leads to perfect correlation
+    assert_allclose(wx.corr(wy), 1)
+    assert_allclose(wy.corr(wx), 1)
+
+    # all nans lead to nan
+    wy[:] = np.nan
+    assert np.isnan(wx.corr(wy))
+
+    # slicing of data frames with nans
+    frame.loc[frame.A > 0.5, 'B'] = np.nan
     complete = frame.dropna()
-    assert_allclose(frame.A.corr(frame.D), complete.A.corr(complete.D))
-    assert_allclose(frame.D.corr(frame.A), complete.D.corr(complete.A))
-    assert_allclose(frame.corr().loc['A', 'D'], complete.A.corr(complete.D))
-
-    y[:] = np.nan
-    assert np.isnan(x.corr(y))
+    assert_allclose(frame.A.corr(frame.B), complete.A.corr(complete.B))
+    assert_allclose(frame.B.corr(frame.A), complete.B.corr(complete.A))
+    assert_allclose(frame.corr().loc['A', 'B'], complete.A.corr(complete.B))
 
 
 def test_WeightedSeries_median(series):
