@@ -152,6 +152,14 @@ def quantile(a, q, w=None, interpolation='linear'):
         w = np.ones_like(a)
     a = np.array(list(a))  # Necessary to convert pandas arrays
     w = np.array(list(w))  # Necessary to convert pandas arrays
+    valid = ~pandas.isna(a)
+    if not valid.all():  # ignore missing values, like pandas does
+        a = a[valid]
+        w = w[valid]
+    if len(a) < 2 or np.sum(w) == 0:
+        fill = a[0] if len(a) == 1 and np.sum(w) > 0 else np.nan
+        quant = np.full(np.shape(q), fill)
+        return float(quant) if isinstance(q, float) else quant
     i = np.argsort(a)
     c = np.cumsum(w[i[1:]]+w[i[:-1]])
     c = c / c[-1]
@@ -476,6 +484,11 @@ def credibility_interval(samples, weights=None, level=0.68, method="iso-pdf",
         weights = np.ones(len(samples))
     else:
         weights = np.array(weights.copy())
+
+    # Ignore missing values
+    valid = ~pandas.isna(samples)
+    samples = samples[valid]
+    weights = weights[valid]
 
     # Convert samples to unit weight not the case
     if not np.all(np.logical_or(weights == 0, weights == 1)):

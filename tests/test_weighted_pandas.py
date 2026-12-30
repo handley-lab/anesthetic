@@ -1326,3 +1326,34 @@ def test_read_csv(tmp_path, mcmc_wdf):
     mcmc_wdf.to_csv(filename)
     mcmc_wdf_ = read_csv(filename)
     pandas.testing.assert_frame_equal(mcmc_wdf, mcmc_wdf_)
+
+
+def test_quantile_ignores_nan():
+    rng = np.random.default_rng(0)
+    data = rng.normal(size=(1000, 2))
+    data[:300, 1] = np.nan
+    df = WeightedDataFrame(data, columns=['A', 'B'], weights=rng.random(1000))
+    valid = df[300:]
+
+    assert_allclose(df.median()['B'], valid.median()['B'])
+    assert_allclose(df.median()['A'], df.A.median())
+    q = [0.1, 0.5, 0.9]
+    assert_allclose(df.quantile(q)['B'], valid.quantile(q)['B'])
+    assert_allclose(df.B.quantile(q), valid.B.quantile(q))
+    assert np.isnan(WeightedSeries([np.nan]*2, weights=[1., 2.]).median())
+    assert np.isnan(
+        WeightedSeries([np.nan]*2, weights=[1., 2.]).quantile(q)
+    ).all()
+    assert WeightedSeries([1, np.nan], weights=[1., 2.]).median() == 1
+    assert np.isnan(WeightedSeries([1, np.nan], weights=[0., 2.]).median())
+
+    # unweighted series should agree with pandas
+    series = pandas.Series(data[:, 1])
+    assert_allclose(WeightedSeries(series).median(), series.median(),
+                    atol=1e-2)
+
+    np.random.seed(0)
+    limits = df.B.credibility_interval()
+    assert np.isfinite(limits).all()
+    np.random.seed(0)
+    assert_allclose(limits, valid.B.credibility_interval(), atol=0.3)
