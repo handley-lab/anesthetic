@@ -656,18 +656,24 @@ def test_WeightedSeries_cov_corr_nan(frame):
     assert_allclose(wx.corr(wy), x.corr(y))
     assert_allclose(wy.corr(wx), y.corr(x))
 
-    # ignored nans lead to covariance 2 and perfect correlation
+    # ignored NaNs lead to covariance 2 and perfect correlation
     assert_allclose(wx.cov(wy), 2)
     assert_allclose(wy.cov(wx), 2)
     assert_allclose(wx.corr(wy), 1)
     assert_allclose(wy.corr(wx), 1)
 
-    # all nans lead to nan
+    # all NaNs lead to NaN
     wy[:] = np.nan
     assert np.isnan(wx.cov(wy))
     assert np.isnan(wx.corr(wy))
 
-    # slicing of data frames with nans
+    # every cross-pair contains a NaN
+    wx = WeightedSeries([1, np.nan], weights=[1, 1])
+    wy = WeightedSeries([np.nan, 1], weights=[1, 1])
+    assert np.isnan(wx.cov(wy))
+    assert np.isnan(wx.corr(wy))
+
+    # dropping rows from frames with NaNs gives the same result
     frame.loc[frame.A > 0.5, 'B'] = np.nan
     complete = frame.dropna()
     assert_allclose(frame.A.cov(frame.B), complete.A.cov(complete.B))
