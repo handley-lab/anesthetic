@@ -574,20 +574,22 @@ class WeightedDataFrame(_WeightedObject, DataFrame):
                 left = left.T
                 right = right.T
 
-            weights = left.index.to_frame()['weights']
-            weights, _ = weights.align(right, join="inner")
-
             # mask missing values
             left = left + right * 0
             right = right + left * 0
+
+            # each column has its own set of jointly valid rows
+            weights = left.notna().mul(left.index.get_level_values('weights'),
+                                       axis=0)
 
             # demeaned data
             ldem = left - left.mean()
             rdem = right - right.mean()
 
             ddof = kwargs.pop('ddof', 0)
-            num = (ldem * rdem * weights.to_numpy()[:, None]).sum()
-            dom = weights.sum() * left.std(ddof=ddof) * right.std(ddof=ddof)
+            num = (ldem * rdem * weights.to_numpy()).sum()
+            norm = np.asarray(np.sum(weights.to_numpy(), axis=0))
+            dom = norm * left.std(ddof=ddof) * right.std(ddof=ddof)
 
             correl = num / dom
 

@@ -1371,3 +1371,16 @@ def test_statistics_axis_1(shape, dtype):
     assert_allclose(df.T.quantile([0.25, 0.75], axis=1),
                     df.quantile([0.25, 0.75]))
     assert_allclose(df.T.quantile(0.5, axis='columns'), df.quantile(0.5))
+
+
+def test_corrwith_nan():
+    rng = np.random.default_rng(0)
+    left = WeightedDataFrame(rng.normal(size=(300, 2)), columns=['A', 'B'],
+                             weights=rng.random(300))
+    right = left + rng.normal(size=(300, 2))
+    right.iloc[:150, 0] = np.nan
+    corr = left.corrwith(right)
+    assert_allclose(corr['A'], left[150:].corrwith(right[150:])['A'])
+    assert_allclose(corr['B'], left.B.corr(right.B))
+    assert_allclose(left.corrwith(left + 0 * right), 1)
+    assert_allclose(left.T.corrwith(right.T, axis=1), corr)
