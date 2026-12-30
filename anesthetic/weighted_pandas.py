@@ -317,8 +317,8 @@ class WeightedSeries(_WeightedObject, Series):
         return var_unbiased(np.ma.array(self, mask=na), w, **kwargs)
 
     def cov(self, other, ddof=1, **kwargs):  # noqa: D102
-        w = self.get_weights()
         x, y = self.align(other, join="inner")
+        w = x.get_weights()
         if len(x) == 0:
             return np.nan
         valid = x.notna() & y.notna()

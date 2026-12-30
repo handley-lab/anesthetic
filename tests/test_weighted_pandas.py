@@ -1384,3 +1384,10 @@ def test_corrwith_nan():
     assert_allclose(corr['B'], left.B.corr(right.B))
     assert_allclose(left.corrwith(left + 0 * right), 1)
     assert_allclose(left.T.corrwith(right.T, axis=1), corr)
+
+
+def test_series_cov_partial_overlap():
+    rng = np.random.default_rng(0)
+    df = WeightedDataFrame(rng.normal(size=(100, 2)), columns=['A', 'B'],
+                           weights=rng.random(100))
+    assert_allclose(df.A.cov(df.B[30:]), df.A[30:].cov(df.B[30:]))
