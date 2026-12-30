@@ -333,13 +333,16 @@ class WeightedSeries(_WeightedObject, Series):
     def corr(self, other, **kwargs):  # noqa: D102
         if not self.isweighted():
             return super().corr(other, **kwargs)
-        if self.isna().all():
+        x, y = self.align(other, join="inner")
+        valid = x.notna() & y.notna()
+        if not valid.any():
             return np.nan
-        norm = (self.std(skipna=True, ddof=1) *
-                other.std(skipna=True, ddof=1))
+        x = x[valid]
+        y = y[valid]
+        norm = x.std(ddof=1) * y.std(ddof=1)
         if norm == 0:
             return np.float64(np.nan)
-        return self.cov(other, ddof=1) / norm
+        return x.cov(y, ddof=1) / norm
 
     def kurt(self, skipna=True, **kwargs):  # noqa: D102
         if self.isna().all() or self.isna().any() and not skipna:
