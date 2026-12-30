@@ -199,13 +199,14 @@ def var_unbiased(a, w, axis=0, ddof=1):
 
     """
     mu = np.ma.filled(np.average(a, weights=w, axis=axis), np.nan)
+    delta = a - np.expand_dims(mu, axis)
     v1 = np.ma.filled(w.sum(axis=axis), 0.0)
     if np.issubdtype(w.dtype, np.integer):
         v2 = v1
     else:
         # ---- reliability weights branch ----
         v2 = np.ma.filled((w ** 2).sum(axis=axis), 0.0)
-    s2 = np.ma.filled((w * (a - mu)**2).sum(axis=axis), 0.0)
+    s2 = np.ma.filled((w * delta**2).sum(axis=axis), 0.0)
 
     invalid = (v1 == 0) | (v1**2 - ddof*v2 == 0) | np.isnan(mu) | np.isnan(s2)
     nans = np.full_like(v1, np.nan, dtype=float)
@@ -302,11 +303,12 @@ def skew_unbiased(a, w, axis=0):
 
     """
     mu = np.ma.filled(np.average(a, weights=w, axis=axis), np.nan)
+    delta = a - np.expand_dims(mu, axis)
     v1 = np.ma.filled(w.sum(axis=axis), 0.0)
     v2 = np.ma.filled((w**2).sum(axis=axis), 0.0)
     v3 = np.ma.filled((w**3).sum(axis=axis), 0.0)
-    s2 = np.ma.filled((w * (a - mu)**2).sum(axis=axis), 0.0)
-    s3 = np.ma.filled((w * (a - mu)**3).sum(axis=axis), 0.0)
+    s2 = np.ma.filled((w * delta**2).sum(axis=axis), 0.0)
+    s3 = np.ma.filled((w * delta**3).sum(axis=axis), 0.0)
 
     nans = np.full_like(v1, np.nan, dtype=float)
 
@@ -365,12 +367,13 @@ def kurt_unbiased(a, w, axis=0):
 
     """
     mu = np.ma.filled(np.average(a, weights=w, axis=axis), np.nan)
+    delta = a - np.expand_dims(mu, axis)
     v1 = np.ma.filled(w.sum(axis=axis), 0.0)
     v2 = np.ma.filled((w**2).sum(axis=axis), 0.0)
     v3 = np.ma.filled((w**3).sum(axis=axis), 0.0)
     v4 = np.ma.filled((w**4).sum(axis=axis), 0.0)
-    s2 = np.ma.filled((w * (a - mu)**2).sum(axis=axis), 0.0)
-    s4 = np.ma.filled((w * (a - mu)**4).sum(axis=axis), 0.0)
+    s2 = np.ma.filled((w * delta**2).sum(axis=axis), 0.0)
+    s4 = np.ma.filled((w * delta**4).sum(axis=axis), 0.0)
 
     nans = np.full_like(v1, np.nan, dtype=float)
 

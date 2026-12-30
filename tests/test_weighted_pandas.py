@@ -1357,3 +1357,17 @@ def test_quantile_ignores_nan():
     assert np.isfinite(limits).all()
     np.random.seed(0)
     assert_allclose(limits, valid.B.credibility_interval(), atol=0.3)
+
+
+@pytest.mark.parametrize('shape', [(6, 6), (6, 4)])
+@pytest.mark.parametrize('dtype', [int, float])
+def test_statistics_axis_1(shape, dtype):
+    """Statistics of a transposed frame match those of the frame itself."""
+    rng = np.random.default_rng(0)
+    weights = rng.integers(1, 10, shape[0]).astype(dtype)
+    df = WeightedDataFrame(rng.normal(size=shape), weights=weights)
+    for stat in ['mean', 'var', 'std', 'sem', 'skew', 'kurt', 'median']:
+        assert_allclose(getattr(df.T, stat)(axis=1), getattr(df, stat)())
+    assert_allclose(df.T.quantile([0.25, 0.75], axis=1),
+                    df.quantile([0.25, 0.75]))
+    assert_allclose(df.T.quantile(0.5, axis='columns'), df.quantile(0.5))

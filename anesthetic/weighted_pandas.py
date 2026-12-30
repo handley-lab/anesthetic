@@ -634,6 +634,7 @@ class WeightedDataFrame(_WeightedObject, DataFrame):
 
     def quantile(self, q=0.5, axis=0, numeric_only=None,
                  interpolation='linear', method=None):  # noqa: D102
+        axis = self._get_axis_number(axis)
         if self.isweighted(axis):
             if numeric_only is not None or method is not None:
                 raise NotImplementedError(
@@ -641,7 +642,8 @@ class WeightedDataFrame(_WeightedObject, DataFrame):
                     "`WeightedSeries` and `WeightedDataFrame`."
                 )
             data = np.array([c.quantile(q=q, interpolation=interpolation)
-                             for _, c in self.items()])
+                             for _, c in (self if axis == 0
+                                          else self.T).items()])
             if np.isscalar(q):
                 return self._constructor_sliced(data,
                                                 index=self._get_axis(1-axis))
