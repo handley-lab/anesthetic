@@ -667,7 +667,7 @@ def test_WeightedSeries_cov_corr_nan(frame):
     assert np.isnan(wx.cov(wy))
     assert np.isnan(wx.corr(wy))
 
-    # every cross-pair contains a NaN
+    # NaNs in opposite rows
     wx = WeightedSeries([1, np.nan], weights=[1, 1])
     wy = WeightedSeries([np.nan, 1], weights=[1, 1])
     assert np.isnan(wx.cov(wy))
