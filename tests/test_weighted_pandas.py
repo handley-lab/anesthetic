@@ -643,28 +643,36 @@ def test_WeightedSeries_corr(frame):
             unweighted.A.corr(frame.B)
 
 
-def test_WeightedSeries_corr_nan(frame):
+def test_WeightedSeries_cov_corr_nan(frame):
     x = Series([1, 2, 3, 100])
-    y = Series([1, 2, 3, np.nan])
+    y = Series([2, 4, 6, np.nan])
     weights = np.ones(4)
     wx = WeightedSeries(x, weights=weights)
     wy = WeightedSeries(y, weights=weights)
 
     # anesthetic behaviour matches pandas behaviour
+    assert_allclose(wx.cov(wy), x.cov(y))
+    assert_allclose(wy.cov(wx), y.cov(x))
     assert_allclose(wx.corr(wy), x.corr(y))
     assert_allclose(wy.corr(wx), y.corr(x))
 
-    # ignored nan leads to perfect correlation
+    # ignored nans lead to covariance 2 and perfect correlation
+    assert_allclose(wx.cov(wy), 2)
+    assert_allclose(wy.cov(wx), 2)
     assert_allclose(wx.corr(wy), 1)
     assert_allclose(wy.corr(wx), 1)
 
     # all nans lead to nan
     wy[:] = np.nan
+    assert np.isnan(wx.cov(wy))
     assert np.isnan(wx.corr(wy))
 
     # slicing of data frames with nans
     frame.loc[frame.A > 0.5, 'B'] = np.nan
     complete = frame.dropna()
+    assert_allclose(frame.A.cov(frame.B), complete.A.cov(complete.B))
+    assert_allclose(frame.B.cov(frame.A), complete.B.cov(complete.A))
+    assert_allclose(frame.cov().loc['A', 'B'], complete.A.cov(complete.B))
     assert_allclose(frame.A.corr(frame.B), complete.A.corr(complete.B))
     assert_allclose(frame.B.corr(frame.A), complete.B.corr(complete.A))
     assert_allclose(frame.corr().loc['A', 'B'], complete.A.corr(complete.B))
