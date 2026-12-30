@@ -1326,3 +1326,68 @@ def test_read_csv(tmp_path, mcmc_wdf):
     mcmc_wdf.to_csv(filename)
     mcmc_wdf_ = read_csv(filename)
     pandas.testing.assert_frame_equal(mcmc_wdf, mcmc_wdf_)
+
+
+def test_quantile_ignores_nan():
+    rng = np.random.default_rng(0)
+    data = rng.normal(size=(1000, 2))
+    data[:300, 1] = np.nan
+    df = WeightedDataFrame(data, columns=['A', 'B'], weights=rng.random(1000))
+    valid = df[300:]
+
+    assert_allclose(df.median()['B'], valid.median()['B'])
+    assert_allclose(df.median()['A'], df.A.median())
+    q = [0.1, 0.5, 0.9]
+    assert_allclose(df.quantile(q)['B'], valid.quantile(q)['B'])
+    assert_allclose(df.B.quantile(q), valid.B.quantile(q))
+    assert np.isnan(WeightedSeries([np.nan]*2, weights=[1., 2.]).median())
+    assert np.isnan(
+        WeightedSeries([np.nan]*2, weights=[1., 2.]).quantile(q)
+    ).all()
+    assert WeightedSeries([1, np.nan], weights=[1., 2.]).median() == 1
+    assert np.isnan(WeightedSeries([1, np.nan], weights=[0., 2.]).median())
+
+    # unweighted series should agree with pandas
+    series = pandas.Series(data[:, 1])
+    assert_allclose(WeightedSeries(series).median(), series.median(),
+                    atol=1e-2)
+
+    np.random.seed(0)
+    limits = df.B.credibility_interval()
+    assert np.isfinite(limits).all()
+    np.random.seed(0)
+    assert_allclose(limits, valid.B.credibility_interval(), atol=0.3)
+
+
+@pytest.mark.parametrize('shape', [(6, 6), (6, 4)])
+@pytest.mark.parametrize('dtype', [int, float])
+def test_statistics_axis_1(shape, dtype):
+    """Statistics of a transposed frame match those of the frame itself."""
+    rng = np.random.default_rng(0)
+    weights = rng.integers(1, 10, shape[0]).astype(dtype)
+    df = WeightedDataFrame(rng.normal(size=shape), weights=weights)
+    for stat in ['mean', 'var', 'std', 'sem', 'skew', 'kurt', 'median']:
+        assert_allclose(getattr(df.T, stat)(axis=1), getattr(df, stat)())
+    assert_allclose(df.T.quantile([0.25, 0.75], axis=1),
+                    df.quantile([0.25, 0.75]))
+    assert_allclose(df.T.quantile(0.5, axis='columns'), df.quantile(0.5))
+
+
+def test_corrwith_nan():
+    rng = np.random.default_rng(0)
+    left = WeightedDataFrame(rng.normal(size=(300, 2)), columns=['A', 'B'],
+                             weights=rng.random(300))
+    right = left + rng.normal(size=(300, 2))
+    right.iloc[:150, 0] = np.nan
+    corr = left.corrwith(right)
+    assert_allclose(corr['A'], left[150:].corrwith(right[150:])['A'])
+    assert_allclose(corr['B'], left.B.corr(right.B))
+    assert_allclose(left.corrwith(left + 0 * right), 1)
+    assert_allclose(left.T.corrwith(right.T, axis=1), corr)
+
+
+def test_series_cov_partial_overlap():
+    rng = np.random.default_rng(0)
+    df = WeightedDataFrame(rng.normal(size=(100, 2)), columns=['A', 'B'],
+                           weights=rng.random(100))
+    assert_allclose(df.A.cov(df.B[30:]), df.A[30:].cov(df.B[30:]))
